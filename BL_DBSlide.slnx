@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BL_DBSlide.Shared/BL_DBSlide.Shared.csproj" />
+  <Project Path="BL_DBSlide/BL_DBSlide.Client/BL_DBSlide.Client.csproj" />
+  <Project Path="BL_DBSlide/BL_DBSlide/BL_DBSlide.csproj" />
+</Solution>
