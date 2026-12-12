@@ -1,0 +1,13 @@
+﻿using BL_DBSlide.Shared.DTOs;
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace BL_DBSlide.Shared.Interfaces
+{
+    public interface IDBSlideService
+    {
+        Task<List<SectionSummaryDto>> GetSectionsSummaryAsync();
+        Task<List<StudentDto>> GetStudentsAsync(int? sectionId = null, string? searchTerm = null);
+    }
+}

@@ -1,0 +1,193 @@
+﻿@page "/dbslide"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@using BL_DBSlide.Shared.DTOs
+@using BL_DBSlide.Shared.Interfaces
+@using Microsoft.AspNetCore.Components.QuickGrid
+@inject IDBSlideService DBSlideService
+
+<PageTitle>Tableau de bord DBSlide</PageTitle>
+
+<div class="container mt-4">
+    <h2 class="mb-4">Exploration DBSlide</h2>
+
+    @* --- 1. Cartes récapitulatives des Sections --- *@
+    @if (sections == null)
+    {
+        <p><em>Chargement des sections...</em></p>
+    }
+    else
+    {
+        <div class="row mb-4">
+            @foreach (var sec in sections)
+            {
+                <div class="col-md-4 mb-3">
+                    <div class="card @(selectedSectionId == sec.SectionId ? "border-primary shadow-sm" : "")"
+                         style="cursor: pointer;"
+                         @onclick="() => SelectSection(sec.SectionId)">
+                        <div class="card-body">
+                            <h5 class="card-title">@sec.SectionName <small class="text-muted">(#@sec.SectionId)</small></h5>
+                            <p class="card-text mb-1">
+                                <strong>Étudiants :</strong> @sec.StudentCount |
+                                <strong>Moyenne :</strong> @sec.AverageResult / 20
+                            </p>
+                            <small class="text-muted">Délégué : @sec.DelegateName</small>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @* --- 2. Barre de filtres parfaitement alignée --- *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    
+        @* Partie gauche *@
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <select class="form-select w-auto" @bind="selectedSectionId" @bind:after="LoadStudentsAsync">
+                <option value="0">-- Toutes les sections --</option>
+                @if (sections != null)
+                {
+                    @foreach (var sec in sections)
+                    {
+                        <option value="@sec.SectionId">@sec.SectionName</option>
+                    }
+                }
+            </select>
+
+            <input type="search"
+                   class="form-control"
+                   style="width: 340px;"
+                   placeholder="Rechercher un nom, prénom ou login..."
+                   @bind="searchStudent"
+                   @bind:event="oninput" />
+
+            <button class="btn btn-outline-secondary text-nowrap" @onclick="ResetFilters">Réinitialiser</button>
+        </div>
+
+        @* Partie droite *@
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-nowrap">Lignes :</span>
+            <select class="form-select w-auto" @bind="pagination.ItemsPerPage">
+                <option value="@int.MaxValue">All students (@StudentsFiltres?.Count())</option>
+                <option value="3">3</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+            </select>
+        </div>
+
+    </div>
+        
+
+    @* Sélecteur du nombre de lignes par page *@
+    <div class="d-flex align-items-center gap-2">
+        <label class="form-label mb-0 text-nowrap">Lignes :</label>
+        <select class="form-select form-select-sm" @bind="pagination.ItemsPerPage">
+            <option value="@int.MaxValue">All students (@students?.Count())</option>
+            <option value="3">3</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+        </select>
+    </div>
+
+@* --- 3. Tableau des étudiants --- *@
+@if (students == null)
+{
+    <p><em>Chargement des étudiants...</em></p>
+}
+else if (!students.Any())
+{
+    <div class="alert alert-info">Aucun étudiant ne correspond à ces critères.</div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <QuickGrid Items="@StudentsFiltres" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
+                <PropertyColumn Property="@(s => s.StudentId)" Title="ID" Sortable="true" />
+                <PropertyColumn Property="@(s => s.FullName)" Title="Nom complet" Sortable="true" />
+                <PropertyColumn Property="@(s => s.Login)" Title="Login" Sortable="true" />
+                <PropertyColumn Property="@(s => s.SectionName)" Title="Section" Sortable="true" />
+                <PropertyColumn Property="@(s => s.CourseId)" Title="Cours" Sortable="true" />
+                <PropertyColumn Property="@(s => s.YearResult)" Title="Résultat (/20)" Sortable="true" Align="Align.Center" />
+                <TemplateColumn Title="Résultat /20" Align="Align.Center" Sortable="true">
+                    @if (context.YearResult.HasValue)
+                    {
+                        @context.YearResult.Value.ToString("0.00")
+                    }
+                    else
+                    {
+                        <span class="text-muted">N/A</span>
+                    }
+                </TemplateColumn>
+                <TemplateColumn Title="Grade" Align="Align.Center" SortBy="@(GridSort<StudentDto>.ByAscending(s => s.GradeLetter))">
+                    <span class="badge @GetGradeBadgeClass(context.GradeLetter)">
+                        @context.GradeLetter
+                    </span>
+                </TemplateColumn>
+            </QuickGrid>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <Paginator State="@pagination" />
+    </div>
+}
+</div>
+
+@code {
+    private List<SectionSummaryDto>? sections;
+    private List<StudentDto>? students;
+    private int selectedSectionId = 0;
+    private string searchStudent = string.Empty;
+    private PaginationState pagination = new() { ItemsPerPage = 5 };
+
+    private IQueryable<StudentDto>? StudentsFiltres => students?
+        .Where(s => string.IsNullOrWhiteSpace(searchStudent)
+                 || s.FullName.Contains(searchStudent, StringComparison.OrdinalIgnoreCase)
+                 || s.Login.Contains(searchStudent, StringComparison.OrdinalIgnoreCase)
+                 || s.GradeLetter.Contains(searchStudent, StringComparison.OrdinalIgnoreCase))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync()
+    {
+        sections = await DBSlideService.GetSectionsSummaryAsync();
+        await LoadStudentsAsync();
+    }
+
+    private async Task LoadStudentsAsync()
+    {
+        students = await DBSlideService.GetStudentsAsync(
+            selectedSectionId > 0 ? selectedSectionId : null,
+            searchStudent);
+    }
+
+    private async Task SelectSection(int sectionId)
+    {
+        selectedSectionId = (selectedSectionId == sectionId) ? 0 : sectionId;
+        await LoadStudentsAsync();
+    }
+
+    private async Task OnSectionChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id))
+        {
+            selectedSectionId = id;
+            await LoadStudentsAsync();
+        }
+    }
+
+    private async Task ResetFilters()
+    {
+        selectedSectionId = 0;
+        searchStudent = string.Empty;
+        await LoadStudentsAsync();
+    }
+
+    private static string GetGradeBadgeClass(string grade) => grade.Trim() switch
+    {
+        "E" or "TB" or "B" => "bg-success",
+        "S" or "M" => "bg-warning text-dark",
+        "I" or "IG" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

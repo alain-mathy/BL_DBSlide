@@ -1,9 +1,13 @@
 using BL_DBSlide.Client.Pages;
 using BL_DBSlide.Components;
 using BL_DBSlide.Data;
+using BL_DBSlide.Services;
+using BL_DBSlide.Shared.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -12,6 +16,8 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddScoped<IDBSlideService, ServerDBSlideService>();
 
 var app = builder.Build();
 
@@ -30,6 +36,8 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAntiforgery();
+
+app.MapControllers();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

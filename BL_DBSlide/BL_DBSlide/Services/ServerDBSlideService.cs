@@ -1,0 +1,81 @@
+﻿using BL_DBSlide.Data;
+using BL_DBSlide.Shared.DTOs;
+using BL_DBSlide.Shared.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace BL_DBSlide.Services
+{
+    public class ServerDBSlideService(AppDbContext context) : IDBSlideService
+    {
+        public async Task<List<SectionSummaryDto>> GetSectionsSummaryAsync()
+        {
+            // Récupération des sections avec statistiques calculées en base
+            var sections = await context.Sections
+                .AsNoTracking()
+                .Select(s => new SectionSummaryDto
+                {
+                    SectionId = s.Section_Id,
+                    SectionName = s.Section_Name ?? "Sans nom",
+                    StudentCount = s.Students.Count,
+                    AverageResult = s.Students.Any(st => st.Year_Result.HasValue)
+                        ? Math.Round(s.Students.Average(st => st.Year_Result!.Value), 2)
+                        : 0,
+                    DelegateName = context.Students
+                        .Where(st => st.Student_Id == s.Delegate_Id)
+                        .Select(st => st.First_Name + " " + st.Last_Name)
+                        .FirstOrDefault() ?? "Non assigné"
+                })
+                .OrderBy(s => s.SectionId)
+                .ToListAsync();
+
+            return sections;
+        }
+
+        public async Task<List<StudentDto>> GetStudentsAsync(int? sectionId = null, string? searchTerm = null)
+        {
+            // 1. Charger les tranches de notes en mémoire (table très petite)
+            var grades = await context.Grades.AsNoTracking().ToListAsync();
+
+            // 2. Construire la requête filtrable sur les étudiants
+            var query = context.Students
+                .AsNoTracking()
+                .Include(s => s.Section)
+                .AsQueryable();
+
+            if (sectionId.HasValue && sectionId.Value > 0)
+            {
+                query = query.Where(s => s.Section_Id == sectionId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                var term = searchTerm.Trim().ToLower();
+                query = query.Where(s =>
+                    (s.First_Name != null && s.First_Name.ToLower().Contains(term)) ||
+                    (s.Last_Name != null && s.Last_Name.ToLower().Contains(term)) ||
+                    (s.Login != null && s.Login.ToLower().Contains(term)));
+            }
+
+            var students = await query
+                .OrderBy(s => s.Last_Name)
+                .ThenBy(s => s.First_Name)
+                .ToListAsync();
+
+            // 3. Projection en DTO + mapping du Grade
+            return students.Select(s => new StudentDto
+            {
+                StudentId = s.Student_Id,
+                FullName = $"{s.First_Name} {s.Last_Name}".Trim(),
+                Login = s.Login ?? string.Empty,
+                BirthDate = s.Birth_Date,
+                YearResult = s.Year_Result,
+                GradeLetter = s.Year_Result.HasValue
+                    ? grades.FirstOrDefault(g => s.Year_Result >= g.Lower_bound && s.Year_Result <= g.Upper_bound)?.Grade1 ?? "-"
+                    : "-",
+                CourseId = s.Course_Id,
+                SectionId = s.Section_Id,
+                SectionName = s.Section?.Section_Name ?? "Aucune section"
+            }).ToList();
+        }
+    }
+}
