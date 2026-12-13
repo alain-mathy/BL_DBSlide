@@ -164,5 +164,49 @@ namespace BL_DBSlide.Services
             }).ToList();
         }
 
+        public async Task<List<CourseDto>> GetCoursesAsync()
+        {
+            var courses = await context.Courses
+                .AsNoTracking()
+                .Include(c => c.Professor)
+                    .ThenInclude(p => p.Section)
+                .OrderBy(c => c.Course_id)
+                .ToListAsync();
+
+            // Calcul des statistiques par cours depuis la table Students
+            var studentStats = await context.Students
+                .AsNoTracking()
+                .GroupBy(s => s.Course_Id.Trim())
+                .Select(g => new
+                {
+                    CourseId = g.Key,
+                    Count = g.Count(),
+                    AvgResult = g.Any(s => s.Year_Result.HasValue)
+                        ? Math.Round(g.Average(s => s.Year_Result!.Value), 2)
+                        : (double?)null
+                })
+                .ToDictionaryAsync(x => x.CourseId);
+
+            return courses.Select(c =>
+            {
+                var cleanId = c.Course_id.Trim();
+                studentStats.TryGetValue(cleanId, out var stats);
+
+                return new CourseDto
+                {
+                    CourseId = cleanId,
+                    CourseName = c.Course_name,
+                    CourseEcts = c.Course_ects,
+                    ProfessorId = c.Professor_Id,
+                    ProfessorFullName = c.Professor != null
+                        ? $"{c.Professor.Professor_name} {c.Professor.Professor_surname}".Trim()
+                        : "Non assigné",
+                    SectionName = c.Professor?.Section?.Section_Name ?? "Aucune section",
+                    EnrolledStudentsCount = stats?.Count ?? 0,
+                    AverageResult = stats?.AvgResult
+                };
+            }).ToList();
+        }
+
     }
 }

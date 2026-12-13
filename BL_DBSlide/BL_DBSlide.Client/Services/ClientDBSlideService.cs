@@ -40,5 +40,10 @@ namespace BL_DBSlide.Client.Services
             return await http.GetFromJsonAsync<List<ProfessorDto>>("api/dbslide/professors") ?? [];
         }
 
+        public async Task<List<CourseDto>> GetCoursesAsync()
+        {
+            return await http.GetFromJsonAsync<List<CourseDto>>("api/dbslide/courses") ?? [];
+        }
+
     }
 }
