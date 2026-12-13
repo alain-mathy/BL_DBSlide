@@ -77,5 +77,54 @@ namespace BL_DBSlide.Services
                 SectionName = s.Section?.Section_Name ?? "Aucune section"
             }).ToList();
         }
+
+        public async Task<StudentDetailDto?> GetStudentDetailAsync(int studentId)
+        {
+            var student = await context.Students
+                .AsNoTracking()
+                .Include(s => s.Section)
+                .FirstOrDefaultAsync(s => s.Student_Id == studentId);
+
+            if (student == null)
+                return null;
+
+            // Recherche du grade correspondant au résultat
+            string gradeLetter = "-";
+            if (student.Year_Result.HasValue)
+            {
+                var grade = await context.Grades
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(g => student.Year_Result >= g.Lower_bound && student.Year_Result <= g.Upper_bound);
+                gradeLetter = grade?.Grade1.Trim() ?? "-";
+            }
+
+            // Jointure manuelle avec Course et Professor (car pas de navigation EF sur Student.Course_Id)
+            var courseInfo = await context.Courses
+                .AsNoTracking()
+                .Include(c => c.Professor)
+                .FirstOrDefaultAsync(c => c.Course_id.Trim() == student.Course_Id.Trim());
+
+            return new StudentDetailDto
+            {
+                StudentId = student.Student_Id,
+                FirstName = student.First_Name ?? string.Empty,
+                LastName = student.Last_Name ?? string.Empty,
+                Login = student.Login ?? string.Empty,
+                BirthDate = student.Birth_Date,
+                YearResult = student.Year_Result,
+                GradeLetter = gradeLetter,
+                IsSectionDelegate = student.Section?.Delegate_Id == student.Student_Id,
+                SectionId = student.Section_Id,
+                SectionName = student.Section?.Section_Name ?? "Aucune section",
+                CourseId = student.Course_Id,
+                CourseName = courseInfo?.Course_name ?? "Cours inconnu",
+                CourseEcts = courseInfo?.Course_ects,
+                ProfessorFullName = courseInfo?.Professor != null
+                    ? $"{courseInfo.Professor.Professor_name} {courseInfo.Professor.Professor_surname}"
+                    : "Non assigné",
+                ProfessorEmail = courseInfo?.Professor?.Professor_email ?? string.Empty
+            };
+        }
+
     }
 }

@@ -1,0 +1,125 @@
+﻿@page "/dbslide/student/{Id:int}"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@using BL_DBSlide.Shared.DTOs
+@using BL_DBSlide.Shared.Interfaces
+@inject IDBSlideService DBSlideService
+@inject NavigationManager Nav
+
+<PageTitle>Détail Étudiant</PageTitle>
+
+<div class="container mt-4">
+    <div class="mb-3">
+        <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">
+            &larr; Retour au Dashboard
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <p><em>Chargement de la fiche étudiant...</em></p>
+    }
+    else if (student == null)
+    {
+        <div class="alert alert-warning">
+            Aucun étudiant trouvé avec l'identifiant <strong>#@Id</strong>.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    @student.FullName
+                    <small class="text-light opacity-75 ms-2">(#@student.StudentId)</small>
+                </h4>
+                @if (student.IsSectionDelegate)
+                {
+                    <span class="badge bg-info text-dark">Délégué de section</span>
+                }
+            </div>
+
+            <div class="card-body">
+                <div class="row g-4">
+                    @* Colonne gauche : Informations personnelles & académiques *@
+                    <div class="col-md-6">
+                        <h5 class="border-bottom pb-2 mb-3">Informations personnelles</h5>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Login :</dt>
+                            <dd class="col-sm-8"><code>@student.Login</code></dd>
+
+                            <dt class="col-sm-4">Date de naissance :</dt>
+                            <dd class="col-sm-8">@(student.BirthDate?.ToString("dd/MM/yyyy") ?? "Non renseignée")</dd>
+
+                            <dt class="col-sm-4">Section :</dt>
+                            <dd class="col-sm-8">
+                                @student.SectionName
+                                @if (student.SectionId.HasValue)
+                                {
+                                    <span class="text-muted">(#@student.SectionId)</span>
+                                }
+                            </dd>
+
+                            <dt class="col-sm-4">Résultat annuel :</dt>
+                            <dd class="col-sm-8">
+                                <strong>@(student.YearResult?.ToString() ?? "N/A")</strong> / 20
+                                <span class="badge @GetGradeBadgeClass(student.GradeLetter) ms-2">
+                                    Grade : @student.GradeLetter
+                                </span>
+                            </dd>
+                        </dl>
+                    </div>
+
+                    @* Colonne droite : Détails du cours et du professeur *@
+                    <div class="col-md-6">
+                        <h5 class="border-bottom pb-2 mb-3">Cours suivi</h5>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Code cours :</dt>
+                            <dd class="col-sm-8"><span class="badge bg-secondary">@student.CourseId</span></dd>
+
+                            <dt class="col-sm-4">Intitulé :</dt>
+                            <dd class="col-sm-8"><strong>@student.CourseName</strong></dd>
+
+                            <dt class="col-sm-4">Crédits ECTS :</dt>
+                            <dd class="col-sm-8">@(student.CourseEcts?.ToString("0.0") ?? "-") ECTS</dd>
+
+                            <dt class="col-sm-4">Professeur :</dt>
+                            <dd class="col-sm-8">
+                                @student.ProfessorFullName
+                                @if (!string.IsNullOrWhiteSpace(student.ProfessorEmail))
+                                {
+                                    <br />
+                                    <a href="mailto:@student.ProfessorEmail" class="small">@student.ProfessorEmail</a>
+                                }
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private StudentDetailDto? student;
+    private bool isLoading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        student = await DBSlideService.GetStudentDetailAsync(Id);
+        isLoading = false;
+    }
+
+    private void GoBack() => Nav.NavigateTo("/dbslide");
+
+    private static string GetGradeBadgeClass(string? grade) => (grade?.Trim()) switch
+    {
+        "E" or "TB" or "B" => "bg-success",
+        "S" or "M" => "bg-warning text-dark",
+        "I" or "IG" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

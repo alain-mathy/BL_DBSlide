@@ -25,5 +25,15 @@ namespace BL_DBSlide.Client.Services
 
             return await http.GetFromJsonAsync<List<StudentDto>>(url) ?? [];
         }
+
+        public async Task<StudentDetailDto?> GetStudentDetailAsync(int studentId)
+        {
+            var response = await http.GetAsync($"api/dbslide/students/{studentId}");
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            return await response.Content.ReadFromJsonAsync<StudentDetailDto>();
+        }
+
     }
 }

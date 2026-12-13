@@ -26,5 +26,17 @@ namespace BL_DBSlide.Controllers
             var students = await dbSlideService.GetStudentsAsync(sectionId, search);
             return Ok(students);
         }
+
+        // GET: api/dbslide/students/10
+        [HttpGet("students/{id:int}")]
+        public async Task<ActionResult<StudentDetailDto>> GetStudentDetail(int id)
+        {
+            var detail = await dbSlideService.GetStudentDetailAsync(id);
+            if (detail == null)
+                return NotFound($"Étudiant #{id} introuvable.");
+
+            return Ok(detail);
+        }
+
     }
 }

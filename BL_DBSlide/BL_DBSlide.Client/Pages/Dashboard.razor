@@ -76,62 +76,54 @@
         </div>
 
     </div>
-        
 
-    @* Sélecteur du nombre de lignes par page *@
-    <div class="d-flex align-items-center gap-2">
-        <label class="form-label mb-0 text-nowrap">Lignes :</label>
-        <select class="form-select form-select-sm" @bind="pagination.ItemsPerPage">
-            <option value="@int.MaxValue">All students (@students?.Count())</option>
-            <option value="3">3</option>
-            <option value="5">5</option>
-            <option value="10">10</option>
-        </select>
-    </div>
-
-@* --- 3. Tableau des étudiants --- *@
-@if (students == null)
-{
-    <p><em>Chargement des étudiants...</em></p>
-}
-else if (!students.Any())
-{
-    <div class="alert alert-info">Aucun étudiant ne correspond à ces critères.</div>
-}
-else
-{
-    <div class="card shadow-sm">
-        <div class="table-responsive">
-            <QuickGrid Items="@StudentsFiltres" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
-                <PropertyColumn Property="@(s => s.StudentId)" Title="ID" Sortable="true" />
-                <PropertyColumn Property="@(s => s.FullName)" Title="Nom complet" Sortable="true" />
-                <PropertyColumn Property="@(s => s.Login)" Title="Login" Sortable="true" />
-                <PropertyColumn Property="@(s => s.SectionName)" Title="Section" Sortable="true" />
-                <PropertyColumn Property="@(s => s.CourseId)" Title="Cours" Sortable="true" />
-                <PropertyColumn Property="@(s => s.YearResult)" Title="Résultat (/20)" Sortable="true" Align="Align.Center" />
-                <TemplateColumn Title="Résultat /20" Align="Align.Center" Sortable="true">
-                    @if (context.YearResult.HasValue)
-                    {
-                        @context.YearResult.Value.ToString("0.00")
-                    }
-                    else
-                    {
-                        <span class="text-muted">N/A</span>
-                    }
-                </TemplateColumn>
-                <TemplateColumn Title="Grade" Align="Align.Center" SortBy="@(GridSort<StudentDto>.ByAscending(s => s.GradeLetter))">
-                    <span class="badge @GetGradeBadgeClass(context.GradeLetter)">
-                        @context.GradeLetter
-                    </span>
-                </TemplateColumn>
-            </QuickGrid>
+    @* --- 3. Tableau des étudiants --- *@
+    @if (students == null)
+    {
+        <p><em>Chargement des étudiants...</em></p>
+    }
+    else if (!students.Any())
+    {
+        <div class="alert alert-info">Aucun étudiant ne correspond à ces critères.</div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <QuickGrid Items="@StudentsFiltres" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
+                    <PropertyColumn Property="@(s => s.StudentId)" Title="ID" Sortable="true" />
+                    <TemplateColumn Title="Nom complet" Sortable="true" SortBy="@(GridSort<StudentDto>.ByAscending(s => s.FullName))">
+                        <a href="/dbslide/student/@context.StudentId" class="fw-bold text-decoration-none">
+                            @context.FullName
+                        </a>
+                    </TemplateColumn>
+                    <PropertyColumn Property="@(s => s.Login)" Title="Login" Sortable="true" />
+                    <PropertyColumn Property="@(s => s.SectionName)" Title="Section" Sortable="true" />
+                    <PropertyColumn Property="@(s => s.CourseId)" Title="Cours" Sortable="true" />
+                    <PropertyColumn Property="@(s => s.YearResult)" Title="Résultat (/20)" Sortable="true" Align="Align.Center" />
+                    <TemplateColumn Title="Résultat /20" Align="Align.Center" Sortable="true">
+                        @if (context.YearResult.HasValue)
+                        {
+                            @context.YearResult.Value.ToString("0.00")
+                        }
+                        else
+                        {
+                            <span class="text-muted">N/A</span>
+                        }
+                    </TemplateColumn>
+                    <TemplateColumn Title="Grade" Align="Align.Center" SortBy="@(GridSort<StudentDto>.ByAscending(s => s.GradeLetter))">
+                        <span class="badge @GetGradeBadgeClass(context.GradeLetter)">
+                            @context.GradeLetter
+                        </span>
+                    </TemplateColumn>
+                </QuickGrid>
+            </div>
         </div>
-    </div>
 
-    <div class="mt-3">
-        <Paginator State="@pagination" />
-    </div>
-}
+        <div class="mt-3">
+            <Paginator State="@pagination" />
+        </div>
+    }
 </div>
 
 @code {
