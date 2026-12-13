@@ -38,5 +38,13 @@ namespace BL_DBSlide.Controllers
             return Ok(detail);
         }
 
+        // GET: api/dbslide/professors
+        [HttpGet("professors")]
+        public async Task<ActionResult<List<ProfessorDto>>> GetProfessors()
+        {
+            var professors = await dbSlideService.GetProfessorsAsync();
+            return Ok(professors);
+        }
+
     }
 }

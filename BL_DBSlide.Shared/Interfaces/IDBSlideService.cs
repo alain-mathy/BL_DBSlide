@@ -10,5 +10,6 @@ namespace BL_DBSlide.Shared.Interfaces
         Task<List<SectionSummaryDto>> GetSectionsSummaryAsync();
         Task<List<StudentDto>> GetStudentsAsync(int? sectionId = null, string? searchTerm = null);
         Task<StudentDetailDto?> GetStudentDetailAsync(int studentId);
+        Task<List<ProfessorDto>> GetProfessorsAsync();
     }
 }

@@ -1,0 +1,161 @@
+﻿@page "/dbslide/professors"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@using BL_DBSlide.Shared.DTOs
+@using BL_DBSlide.Shared.Interfaces
+@using Microsoft.AspNetCore.Components.QuickGrid
+@inject IDBSlideService DBSlideService
+
+<PageTitle>Professeurs & Cours</PageTitle>
+
+<div class="container mt-4">
+    <h2 class="mb-4">Professeurs & Cours dispensés</h2>
+
+    @if (professors == null)
+    {
+        <p><em>Chargement des professeurs...</em></p>
+    }
+    else
+    {
+        @* --- 1. Indicateurs clés --- *@
+        <div class="row mb-4">
+            <div class="col-md-4 mb-2">
+                <div class="card bg-light">
+                    <div class="card-body py-2">
+                        <small class="text-muted">Total Professeurs</small>
+                        <h4 class="mb-0">@ProfessorsFiltres.Count()</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-2">
+                <div class="card bg-light">
+                    <div class="card-body py-2">
+                        <small class="text-muted">Cours dispensés</small>
+                        <h4 class="mb-0">@ProfessorsFiltres.Sum(p => p.Courses.Count)</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-2">
+                <div class="card bg-light">
+                    <div class="card-body py-2">
+                        <small class="text-muted">Salaire moyen</small>
+                        <h4 class="mb-0">
+                            @(ProfessorsFiltres.Any() ? Math.Round(ProfessorsFiltres.Average(p => p.Wage), 0) : 0) €
+                        </h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* --- 2. Barre de filtres --- *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <select class="form-select w-auto" @bind="selectedSectionId">
+                    <option value="0">-- Toutes les sections --</option>
+                    @foreach (var sec in availableSections)
+                    {
+                        <option value="@sec.Key">@sec.Value</option>
+                    }
+                </select>
+
+                <input type="search"
+                       class="form-control"
+                       style="width: 340px;"
+                       placeholder="Rechercher un professeur ou un cours..."
+                       @bind="searchTerm"
+                       @bind:event="oninput" />
+
+                <button class="btn btn-outline-secondary text-nowrap" @onclick="ResetFilters">Réinitialiser</button>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-nowrap">Lignes :</span>
+                <select class="form-select w-auto" @bind="pagination.ItemsPerPage">
+                    <option value="@int.MaxValue">Tous (@ProfessorsFiltres.Count())</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+        </div>
+
+        @* --- 3. Tableau QuickGrid --- *@
+        @if (!ProfessorsFiltres.Any())
+        {
+            <div class="alert alert-info">Aucun professeur ne correspond à ces critères.</div>
+        }
+        else
+        {
+            <div class="card shadow-sm">
+                <div class="table-responsive">
+                    <QuickGrid Items="@ProfessorsFiltres" Pagination="@pagination" Class="table table-striped table-hover align-middle mb-0">
+                        <PropertyColumn Property="@(p => p.ProfessorId)" Title="ID" Sortable="true" />
+                        <TemplateColumn Title="Professeur" Sortable="true" SortBy="@(GridSort<ProfessorDto>.ByAscending(p => p.FullName))">
+                            <strong>@context.FullName</strong><br />
+                            <a href="mailto:@context.Email" class="small text-muted">@context.Email</a>
+                        </TemplateColumn>
+                        <PropertyColumn Property="@(p => p.SectionName)" Title="Section" Sortable="true" />
+                        <PropertyColumn Property="@(p => p.Office)" Title="Bureau" Sortable="true" Align="Align.Center" />
+                        <TemplateColumn Title="Ancienneté" Sortable="true" SortBy="@(GridSort<ProfessorDto>.ByAscending(p => p.HireDate))">
+                            <span>@context.SeniorityYears ans</span><br />
+                            <small class="text-muted">Depuis le @context.HireDate.ToString("dd/MM/yyyy")</small>
+                        </TemplateColumn>
+                        <PropertyColumn Property="@(p => p.Wage)" Title="Salaire" Format="N0" Sortable="true" Align="Align.Right" />
+                        <TemplateColumn Title="Cours & ECTS">
+                            @if (!context.Courses.Any())
+                            {
+                                <span class="text-muted small fst-italic">Aucun cours</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-column gap-1">
+                                    @foreach (var c in context.Courses)
+                                    {
+                                        <div>
+                                            <span class="badge bg-primary">@c.CourseId</span>
+                                            <span class="small">@c.CourseName</span>
+                                            <span class="badge bg-light text-dark border">@c.CourseEcts.ToString("0.0") ECTS</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </TemplateColumn>
+                    </QuickGrid>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <Paginator State="@pagination" />
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<ProfessorDto>? professors;
+    private Dictionary<int, string> availableSections = [];
+    private int selectedSectionId = 0;
+    private string searchTerm = string.Empty;
+    private PaginationState pagination = new() { ItemsPerPage = 10 };
+
+    private IQueryable<ProfessorDto> ProfessorsFiltres => (professors ?? [])
+        .Where(p => selectedSectionId == 0 || p.SectionId == selectedSectionId)
+        .Where(p => string.IsNullOrWhiteSpace(searchTerm)
+                 || p.FullName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                 || p.Email.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                 || p.Courses.Any(c => c.CourseName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                                    || c.CourseId.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)))
+        .AsQueryable();
+
+    protected override async Task OnInitializedAsync()
+    {
+        professors = await DBSlideService.GetProfessorsAsync();
+        availableSections = professors
+            .GroupBy(p => p.SectionId)
+            .ToDictionary(g => g.Key, g => g.First().SectionName);
+    }
+
+    private void ResetFilters()
+    {
+        selectedSectionId = 0;
+        searchTerm = string.Empty;
+    }
+}

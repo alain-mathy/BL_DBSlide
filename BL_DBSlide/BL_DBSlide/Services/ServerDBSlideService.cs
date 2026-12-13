@@ -126,5 +126,43 @@ namespace BL_DBSlide.Services
             };
         }
 
+        public async Task<List<ProfessorDto>> GetProfessorsAsync()
+        {
+            var today = DateTime.Today;
+
+            var professors = await context.Professors
+                .AsNoTracking()
+                .Include(p => p.Section)
+                .Include(p => p.Courses)
+                .OrderBy(p => p.Professor_surname)
+                .ThenBy(p => p.Professor_name)
+                .ToListAsync();
+
+            return professors.Select(p =>
+            {
+                int years = today.Year - p.Professor_hire_date.Year;
+                if (p.Professor_hire_date.Date > today.AddYears(-years)) years--;
+
+                return new ProfessorDto
+                {
+                    ProfessorId = p.Professor_id,
+                    FullName = $"{p.Professor_name} {p.Professor_surname}".Trim(),
+                    Office = p.Professor_office,
+                    Email = p.Professor_email,
+                    HireDate = p.Professor_hire_date,
+                    SeniorityYears = Math.Max(0, years),
+                    Wage = p.Professor_wage,
+                    SectionId = p.Section_Id,
+                    SectionName = p.Section?.Section_Name ?? "Aucune section",
+                    Courses = p.Courses.Select(c => new CourseItemDto
+                    {
+                        CourseId = c.Course_id.Trim(),
+                        CourseName = c.Course_name,
+                        CourseEcts = c.Course_ects
+                    }).OrderBy(c => c.CourseId).ToList()
+                };
+            }).ToList();
+        }
+
     }
 }
