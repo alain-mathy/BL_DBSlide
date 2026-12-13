@@ -1,0 +1,95 @@
+﻿@page "/dbslide/grades"
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+@using BL_DBSlide.Shared.DTOs
+@using BL_DBSlide.Shared.Interfaces
+@inject IDBSlideService DBSlideService
+
+<PageTitle>Barème & Grades</PageTitle>
+
+<div class="container mt-4">
+    <h2 class="mb-4">Barème des Grades & Répartition</h2>
+
+    @if (grades == null)
+    {
+        <p><em>Chargement du barème...</em></p>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th class="text-center" style="width: 100px;">Grade</th>
+                            <th class="text-center" style="width: 150px;">Tranche (/20)</th>
+                            <th class="text-center" style="width: 120px;">Étudiants</th>
+                            <th style="width: 220px;">Répartition</th>
+                            <th>Étudiants dans cette tranche</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in grades)
+                        {
+                            <tr>
+                                <td class="text-center">
+                                    <span class="badge fs-6 @GetGradeBadgeClass(item.Grade)">
+                                        @item.Grade
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <strong>@item.LowerBound</strong> &rarr; <strong>@item.UpperBound</strong>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-secondary rounded-pill">@item.StudentCount</span>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 10px;">
+                                            <div class="progress-bar @GetGradeBadgeClass(item.Grade)"
+                                                 role="progressbar"
+                                                 style="width: @item.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)%">
+                                            </div>
+                                        </div>
+                                        <small class="text-muted text-nowrap" style="width: 45px;">@item.Percentage%</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (!item.StudentNames.Any())
+                                    {
+                                        <span class="text-muted small fst-italic">Aucun étudiant</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var student in item.StudentNames)
+                                            {
+                                                <span class="badge bg-light text-dark border">@student</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<GradeSummaryDto>? grades;
+
+    protected override async Task OnInitializedAsync()
+    {
+        grades = await DBSlideService.GetGradesSummaryAsync();
+    }
+
+    private static string GetGradeBadgeClass(string? grade) => (grade?.Trim()) switch
+    {
+        "E" or "TB" or "B" => "bg-success",
+        "S" or "M" => "bg-warning text-dark",
+        "I" or "IG" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

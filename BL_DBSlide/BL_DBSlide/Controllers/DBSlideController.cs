@@ -54,5 +54,13 @@ namespace BL_DBSlide.Controllers
             return Ok(courses);
         }
 
+        // GET: api/dbslide/grades
+        [HttpGet("grades")]
+        public async Task<ActionResult<List<GradeSummaryDto>>> GetGrades()
+        {
+            var grades = await dbSlideService.GetGradesSummaryAsync();
+            return Ok(grades);
+        }
+
     }
 }

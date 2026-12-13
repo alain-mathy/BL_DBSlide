@@ -208,5 +208,46 @@ namespace BL_DBSlide.Services
             }).ToList();
         }
 
+        public async Task<List<GradeSummaryDto>> GetGradesSummaryAsync()
+        {
+            var grades = await context.Grades
+                .AsNoTracking()
+                .OrderByDescending(g => g.Upper_bound)
+                .ToListAsync();
+
+            var students = await context.Students
+                .AsNoTracking()
+                .Where(s => s.Year_Result.HasValue)
+                .Select(s => new
+                {
+                    FullName = (s.First_Name + " " + s.Last_Name).Trim(),
+                    Result = s.Year_Result!.Value
+                })
+                .ToListAsync();
+
+            int totalWithResult = students.Count;
+
+            return grades.Select(g =>
+            {
+                var matchingStudents = students
+                    .Where(s => s.Result >= g.Lower_bound && s.Result <= g.Upper_bound)
+                    .OrderBy(s => s.FullName)
+                    .Select(s => $"{s.FullName} ({s.Result}/20)")
+                    .ToList();
+
+                return new GradeSummaryDto
+                {
+                    Grade = g.Grade1.Trim(),
+                    LowerBound = g.Lower_bound,
+                    UpperBound = g.Upper_bound,
+                    StudentCount = matchingStudents.Count,
+                    Percentage = totalWithResult > 0
+                        ? Math.Round((double)matchingStudents.Count / totalWithResult * 100, 1)
+                        : 0,
+                    StudentNames = matchingStudents
+                };
+            }).ToList();
+        }
+
     }
 }
